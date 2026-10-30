@@ -1,7 +1,6 @@
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.SceneManagement;
-using UnityEngine.InputSystem;
 
 public class PlayerStats : MonoBehaviour
 {
@@ -35,6 +34,7 @@ public class PlayerStats : MonoBehaviour
     [HideInInspector] public bool canRun = true;
 
     private float regenTimer = 0f;
+    private bool isSprintPressed = false;
 
     void Start()
     {
@@ -43,6 +43,8 @@ public class PlayerStats : MonoBehaviour
         UpdateUI();
         if (deathScreen != null) deathScreen.SetActive(false);
     }
+
+    public void SetSprint(bool isPressed) => isSprintPressed = isPressed;
 
     void Update()
     {
@@ -53,20 +55,8 @@ public class PlayerStats : MonoBehaviour
 
     void HandleStamina()
     {
-        var keyboard = Keyboard.current;
-        bool wantsToRun = false;
-        bool isMoving = false;
-
-        if (keyboard != null)
-        {
-            // Проверка бега
-            wantsToRun = (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed) && currentStamina > 0f;
-            
-            // Проверка движения (нажимает ли игрок WASD)
-            isMoving = keyboard.wKey.isPressed || keyboard.sKey.isPressed || keyboard.aKey.isPressed || keyboard.dKey.isPressed;
-        }
-
-        isRunning = wantsToRun && isMoving && canRun;
+        bool wantsToRun = isSprintPressed && currentStamina > 0f;
+        isRunning = wantsToRun && canRun;
 
         if (isRunning)
         {
@@ -78,10 +68,7 @@ public class PlayerStats : MonoBehaviour
         }
         else
         {
-            if (regenTimer > 0f) 
-            {
-                regenTimer -= Time.deltaTime;
-            }
+            if (regenTimer > 0f) regenTimer -= Time.deltaTime;
             else
             {
                 currentStamina += staminaRegen * Time.deltaTime;
@@ -109,7 +96,6 @@ public class PlayerStats : MonoBehaviour
     public bool TrySpendStamina(float amount)
     {
         if (isDead) return false;
-        
         if (currentStamina >= amount)
         {
             currentStamina -= amount;

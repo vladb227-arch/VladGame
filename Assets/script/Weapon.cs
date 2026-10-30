@@ -31,8 +31,7 @@ public class Weapon : MonoBehaviour
         if (bulletPrefab != null && bulletSpawnPoint != null)
         {
             Instantiate(bulletPrefab, bulletSpawnPoint.position, bulletSpawnPoint.rotation);
-            if (audioSource != null && shootSound != null)
-                audioSource.PlayOneShot(shootSound);
+            if (audioSource != null && shootSound != null) audioSource.PlayOneShot(shootSound);
         }
     }
 

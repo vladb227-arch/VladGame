@@ -110,6 +110,7 @@ MonoBehaviour:
   hitMask:
     serializedVersion: 2
     m_Bits: 1
+  hitSound: {fileID: 8300000, guid: 487ea255f3f5a7541b4d82bff100d853, type: 3}
 --- !u!54 &446405946080358561
 Rigidbody:
   m_ObjectHideFlags: 0

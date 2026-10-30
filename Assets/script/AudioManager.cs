@@ -10,6 +10,7 @@ public class AudioManager : MonoBehaviour
     [Header("Аудиоклипы")]
     public AudioClip backgroundMusic;
     public AudioClip deathMusic;
+    public AudioClip victoryMusic; // Поле для победной музыки
 
     void Awake()
     {
@@ -26,44 +27,21 @@ public class AudioManager : MonoBehaviour
 
     void Start()
     {
-        if (musicSource == null) musicSource = GetComponent<AudioSource>();
         PlayBackgroundMusic();
     }
 
-    public void PlayBackgroundMusic()
-    {
-        PlayTrack(backgroundMusic);
-    }
+    public void PlayBackgroundMusic() => PlayTrack(backgroundMusic);
+    public void PlayDeathMusic() => PlayTrack(deathMusic);
+    public void PlayVictoryMusic() => PlayTrack(victoryMusic);
+    
+    // Для музыки в комнатах
+    public void PlayCustomMusic(AudioClip newMusic) => PlayTrack(newMusic);
+    public void ResumeBackgroundMusic() => PlayTrack(backgroundMusic);
 
-    public void PlayDeathMusic()
-    {
-        if (deathMusic != null && musicSource != null)
-        {
-            musicSource.Stop();
-            musicSource.clip = deathMusic;
-            musicSource.loop = false;
-            musicSource.Play();
-        }
-    }
-
-    // === НОВЫЙ МЕТОД ДЛЯ СМЕНЫ МУЗЫКИ В КОМНАТАХ ===
-    public void PlayCustomMusic(AudioClip newMusic)
-    {
-        PlayTrack(newMusic);
-    }
-
-    // Если нужно вернуть стандартную музыку (например, при выходе из комнаты)
-    public void ResumeBackgroundMusic()
-    {
-        PlayTrack(backgroundMusic);
-    }
-
-    // Вспомогательный метод, который играет любой переданный трек
     private void PlayTrack(AudioClip track)
     {
         if (track != null && musicSource != null)
         {
-            // Если этот трек уже играет, не перезапускаем его
             if (musicSource.clip == track && musicSource.isPlaying) return;
 
             musicSource.Stop();

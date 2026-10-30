@@ -1,11 +1,11 @@
 using UnityEngine;
-using UnityEngine.InputSystem; // Нужно для Mouse
 
 public class FirstPersonLook : MonoBehaviour
 {
     public Transform cameraPivot;
     public float mouseSensitivity = 150f;
     private float xRotation = 0f;
+    private Vector2 lookInput;
 
     void Start()
     {
@@ -13,13 +13,10 @@ public class FirstPersonLook : MonoBehaviour
         Cursor.visible = false;
     }
 
+    public void SetLookInput(Vector2 input) => lookInput = input;
+
     void Update()
     {
-        var mouse = Mouse.current;
-        if (mouse == null) return;
-
-        Vector2 lookInput = mouse.delta.ReadValue();
-
         float mouseX = lookInput.x * mouseSensitivity * Time.deltaTime * 0.1f;
         float mouseY = lookInput.y * mouseSensitivity * Time.deltaTime * 0.1f;
 

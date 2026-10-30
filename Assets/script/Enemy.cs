@@ -11,9 +11,9 @@ public class Enemy : MonoBehaviour
     public float attackCooldown = 1f;
     
     [Header("Настройки поведения")]
-    public float chaseRange = 15f; // Дистанция, на которой враг замечает игрока и бежит к нему
-    public float patrolRadius = 10f; // Радиус, в котором враг будет гулять, если игрок далеко
-    public float patrolWaitTime = 2f; // Сколько секунд стоит на месте, прежде чем пойти в новую точку
+    public float chaseRange = 15f; 
+    public float patrolRadius = 10f; 
+    public float patrolWaitTime = 2f; 
 
     [Header("Ссылки")]
     public Transform player;
@@ -24,16 +24,15 @@ public class Enemy : MonoBehaviour
     private NavMeshAgent agent;
     private float nextAttackTime;
     
-    // Переменные для патрулирования
     private bool isPatrolling = false;
     private float patrolTimer = 0f;
-    private Vector3 startPosition; // Где изначально появился враг
+    private Vector3 startPosition;
 
     void Start()
     {
         currentHealth = maxHealth;
         agent = GetComponent<NavMeshAgent>();
-        startPosition = transform.position; // Запоминаем точку спавна
+        startPosition = transform.position;
         
         if (player == null)
         {
@@ -46,14 +45,11 @@ public class Enemy : MonoBehaviour
     {
         if (player == null) return;
 
-        // Считаем дистанцию до игрока
         float distanceToPlayer = Vector3.Distance(transform.position, player.position);
 
-        // === ЛОГИКА ПОВЕДЕНИЯ ===
         if (distanceToPlayer <= chaseRange)
         {
-            // ИГРОК РЯДОМ — Атакуем или преследуем
-            isPatrolling = false; // Выключаем патрулирование
+            isPatrolling = false;
             
             if (distanceToPlayer <= attackRange)
             {
@@ -72,39 +68,32 @@ public class Enemy : MonoBehaviour
         }
         else
         {
-            // ИГРОК ДАЛЕКО — Патрулируем
             if (!isPatrolling)
             {
                 isPatrolling = true;
                 agent.isStopped = false;
-                patrolTimer = 0f; // Сбрасываем таймер ожидания
+                patrolTimer = 0f;
             }
-
             Patrol();
         }
     }
 
-    // === МЕТОД ПАТРУЛИРОВАНИЯ ===
     void Patrol()
     {
-        // Если враг дошел до точки или стоит на месте
         if (!agent.pathPending && agent.remainingDistance <= agent.stoppingDistance + 0.1f)
         {
             patrolTimer -= Time.deltaTime;
             
-            // Если постоял достаточно — ищем новую точку
             if (patrolTimer <= 0f)
             {
                 Vector3 randomDirection = Random.insideUnitSphere * patrolRadius;
-                randomDirection += startPosition; // Ищем точку вокруг места спавна
+                randomDirection += startPosition; 
                 
                 NavMeshHit hit;
-                // Проверяем, что точка находится на NavMesh (на полу)
                 if (NavMesh.SamplePosition(randomDirection, out hit, patrolRadius, 1))
                 {
                     agent.SetDestination(hit.position);
                 }
-                
                 patrolTimer = patrolWaitTime;
             }
         }
@@ -130,6 +119,7 @@ public class Enemy : MonoBehaviour
 
     void Die()
     {
+        // 1. Звук смерти
         if (deathSound != null)
         {
             GameObject audioObj = new GameObject("DeathSound");
@@ -147,6 +137,13 @@ public class Enemy : MonoBehaviour
             Destroy(audioObj, deathSound.length); 
         }
 
+        // 2. Сообщаем GameManager, что враг убит
+        if (GameManager.instance != null)
+        {
+            GameManager.instance.EnemyKilled();
+        }
+
+        // 3. Уничтожаем врага
         Destroy(gameObject);
     }
 }
