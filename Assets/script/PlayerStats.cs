@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement; // Нужно для перезапуска сцены
+using UnityEngine.SceneManagement;
+using UnityEngine.InputSystem;
 
 public class PlayerStats : MonoBehaviour
 {
@@ -27,8 +28,8 @@ public class PlayerStats : MonoBehaviour
     public Image staminaFill;
 
     [Header("UI Смерти")]
-    public GameObject deathScreen; // Сюда перетащим панель смерти
-    private bool isDead = false;   // Флаг, чтобы игрок не умер дважды
+    public GameObject deathScreen;
+    private bool isDead = false;
 
     [HideInInspector] public bool isRunning = false;
     [HideInInspector] public bool canRun = true;
@@ -40,24 +41,30 @@ public class PlayerStats : MonoBehaviour
         currentHealth = maxHealth;
         currentStamina = maxStamina;
         UpdateUI();
-        
-        if (deathScreen != null) deathScreen.SetActive(false); // Скрываем экран смерти при старте
+        if (deathScreen != null) deathScreen.SetActive(false);
     }
 
     void Update()
     {
-        if (isDead) return; // Если мертвы, ничего не обновляем
-
+        if (isDead) return;
         HandleStamina();
         UpdateUI();
     }
 
     void HandleStamina()
     {
-        bool wantsToRun = (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && currentStamina > 0f;
-        float h = Input.GetAxis("Horizontal");
-        float v = Input.GetAxis("Vertical");
-        bool isMoving = Mathf.Abs(h) > 0.01f || Mathf.Abs(v) > 0.01f;
+        var keyboard = Keyboard.current;
+        bool wantsToRun = false;
+        bool isMoving = false;
+
+        if (keyboard != null)
+        {
+            // Проверка бега
+            wantsToRun = (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed) && currentStamina > 0f;
+            
+            // Проверка движения (нажимает ли игрок WASD)
+            isMoving = keyboard.wKey.isPressed || keyboard.sKey.isPressed || keyboard.aKey.isPressed || keyboard.dKey.isPressed;
+        }
 
         isRunning = wantsToRun && isMoving && canRun;
 
@@ -66,12 +73,12 @@ public class PlayerStats : MonoBehaviour
             currentStamina -= staminaDrain * Time.deltaTime;
             currentStamina = Mathf.Max(currentStamina, 0f);
             regenTimer = regenDelay;
-
+            
             if (currentStamina <= 0f) canRun = false;
         }
         else
         {
-            if (regenTimer > 0f)
+            if (regenTimer > 0f) 
             {
                 regenTimer -= Time.deltaTime;
             }
@@ -92,30 +99,17 @@ public class PlayerStats : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
-        if (isDead) return; // Если уже мертв, урон не получаем
-
+        if (isDead) return;
         currentHealth -= amount;
         currentHealth = Mathf.Max(currentHealth, 0f);
         UpdateUI();
-
-        if (currentHealth <= 0f)
-        {
-            Die();
-        }
-    }
-
-    public void Heal(float amount)
-    {
-        if (isDead) return;
-        currentHealth += amount;
-        currentHealth = Mathf.Min(currentHealth, maxHealth);
-        UpdateUI();
+        if (currentHealth <= 0f) Die();
     }
 
     public bool TrySpendStamina(float amount)
     {
-        if (isDead) return false; // Мертвый не тратит стамину
-
+        if (isDead) return false;
+        
         if (currentStamina >= amount)
         {
             currentStamina -= amount;
@@ -126,34 +120,25 @@ public class PlayerStats : MonoBehaviour
         return false;
     }
 
-    // ===== СМЕРТЬ И ПЕРЕЗАПУСК =====
     void Die()
     {
         isDead = true;
-        Debug.Log("Игрок погиб!");
-
-        // Показываем экран смерти
         if (deathScreen != null) deathScreen.SetActive(true);
-
-        // Отключаем управление (чтобы камера не крутилась и игрок не ходил)
+        if (AudioManager.instance != null) AudioManager.instance.PlayDeathMusic();
+            
         MonoBehaviour[] scripts = GetComponents<MonoBehaviour>();
         foreach (MonoBehaviour script in scripts)
         {
-            if (script != this) script.enabled = false; // Отключаем всё, кроме PlayerStats
+            if (script != this) script.enabled = false;
         }
-
-        // Освобождаем курсор
+        
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
-
-        // Останавливаем время (опционально, если хотите заморозить игру)
-        // Time.timeScale = 0f;
     }
 
-    // Этот метод мы вызовем из кнопки на экране смерти
     public void RestartGame()
     {
-        // Time.timeScale = 1f; // Включаем время обратно, если останавливали
+        if (AudioManager.instance != null) AudioManager.instance.PlayBackgroundMusic();
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 }

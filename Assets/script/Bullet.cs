@@ -2,11 +2,13 @@ using UnityEngine;
 
 public class Bullet : MonoBehaviour
 {
-    [Header("Настройки")]
     public float speed = 50f;
     public float damage = 25f;
     public float lifeTime = 3f;
-    public LayerMask hitMask; // Выберите только Default
+    public LayerMask hitMask;
+
+    [Header("Звук попадания")]
+    public AudioClip hitSound;
 
     void Start()
     {
@@ -15,33 +17,47 @@ public class Bullet : MonoBehaviour
 
     void Update()
     {
-        // Сколько метров пуля пролетает за 1 кадр
         float moveDistance = speed * Time.deltaTime;
         RaycastHit hit;
 
-        // Пускаем луч
         if (Physics.Raycast(transform.position, transform.forward, out hit, moveDistance, hitMask))
         {
-            // Если это игрок (или его камера/контроллер) — игнорируем
+            // Игнорируем игрока
             if (hit.collider.CompareTag("Player") || hit.collider.GetComponent<CharacterController>() != null)
             {
                 transform.Translate(Vector3.forward * moveDistance);
                 return;
             }
 
-            // Если попали во врага
+            // Наносим урон врагу
             Enemy enemy = hit.collider.GetComponent<Enemy>();
             if (enemy != null)
             {
                 enemy.TakeDamage(damage);
             }
 
-            // Если попали в стену/пол/врага — уничтожаем пулю
+            // Звук попадания
+            if (hitSound != null)
+            {
+                GameObject audioObj = new GameObject("HitSound");
+                audioObj.transform.position = transform.position;
+                
+                AudioSource aSource = audioObj.AddComponent<AudioSource>();
+                aSource.clip = hitSound;
+                
+                // 3D звук
+                aSource.spatialBlend = 1f;
+                aSource.minDistance = 2f;
+                aSource.maxDistance = 15f;
+                
+                aSource.Play();
+                Destroy(audioObj, hitSound.length);
+            }
+
             Destroy(gameObject);
             return;
         }
 
-        // Если луч ничего не задел — двигаем пулю дальше
         transform.Translate(Vector3.forward * moveDistance);
     }
 }

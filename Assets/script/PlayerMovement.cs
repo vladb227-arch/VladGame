@@ -1,29 +1,28 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerMovement : MonoBehaviour
 {
     [Header("Гравитация и прыжок")]
     public float gravity = -9.81f;
     public float jumpHeight = 1.5f;
-    public float groundedRememberTime = 0.15f;
-
-    [Header("Кулдаун прыжка")]
     public float jumpCooldown = 0.5f;
 
-    [Header("Проверка земли (рейкаст)")]
-    public float groundCheckDistance = 0.2f; // на сколько вниз пускать луч
-    public LayerMask groundMask = ~0;        // какие слои считаются землёй
+    [Header("Проверка земли")]
+    public LayerMask groundMask = ~0; // Все слои
+    public float groundCheckDistance = 0.2f;
 
     [Header("Ссылка на камеру")]
     public Transform cameraTransform;
 
+    [Header("Ссылка на оружие")]
+    public Weapon weaponScript; 
+
     private PlayerStats stats;
     private CharacterController controller;
     private Vector3 velocity;
-
-    private float groundedRemember;
-    private bool jumpRequested;
     private float jumpCooldownTimer;
+    private Vector2 moveInput;
     private bool isGrounded;
 
     void Awake()
@@ -34,14 +33,20 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
-        // КУЛДАУН
-        if (jumpCooldownTimer > 0f)
-            jumpCooldownTimer -= Time.deltaTime;
+        if (jumpCooldownTimer > 0f) jumpCooldownTimer -= Time.deltaTime;
 
-        // ДВИЖЕНИЕ
-        float horizontal = Input.GetAxis("Horizontal");
-        float vertical = Input.GetAxis("Vertical");
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+        if (keyboard == null) return;
 
+        // === ЧТЕНИЕ WASD ===
+        moveInput = Vector2.zero;
+        if (keyboard.wKey.isPressed) moveInput.y += 1f;
+        if (keyboard.sKey.isPressed) moveInput.y -= 1f;
+        if (keyboard.aKey.isPressed) moveInput.x -= 1f;
+        if (keyboard.dKey.isPressed) moveInput.x += 1f;
+
+        // === ДВИЖЕНИЕ ===
         Vector3 forward = cameraTransform.forward;
         Vector3 right = cameraTransform.right;
         forward.y = 0f;
@@ -49,47 +54,33 @@ public class PlayerMovement : MonoBehaviour
         forward.Normalize();
         right.Normalize();
 
-        Vector3 move = right * horizontal + forward * vertical;
-
+        Vector3 move = right * moveInput.x + forward * moveInput.y;
         float currentSpeed = stats.isRunning ? stats.runSpeed : stats.walkSpeed;
         controller.Move(move * currentSpeed * Time.deltaTime);
 
+        // === ПРОВЕРКА ЗЕМЛИ (РЕЙКАСТ) ===
         Vector3 rayOrigin = transform.position - Vector3.up * (controller.height * 0.5f - controller.radius);
-        isGrounded = Physics.Raycast(rayOrigin, Vector3.down,
-                                     controller.radius + groundCheckDistance,
-                                     groundMask, QueryTriggerInteraction.Ignore)
-                     || controller.isGrounded; // на всякий случай — комбинируем
+        isGrounded = Physics.Raycast(rayOrigin, Vector3.down, controller.radius + groundCheckDistance, groundMask);
 
-        // ГРАВИТАЦИЯ И СОСТОЯНИЕ ЗЕМЛИ
-        if (isGrounded)
+        if (isGrounded && velocity.y < 0)
         {
-            groundedRemember = groundedRememberTime;
-
-            if (velocity.y < 0)
-                velocity.y = -2f;
-        }
-        else
-        {
-            groundedRemember -= Time.deltaTime;
+            velocity.y = -2f;
         }
 
-        // ЗАПОМИНАЕМ ПРЫЖОК
-        if (Input.GetButtonDown("Jump") && groundedRemember > 0f && jumpCooldownTimer <= 0f)
-        {
-            jumpRequested = true;
-        }
-
-        // ВЫПОЛНЕНИЕ ПРЫЖКА
-        if (jumpRequested && groundedRemember > 0f)
+        // === ПРЫЖОК ===
+        if (keyboard.spaceKey.wasPressedThisFrame && isGrounded && jumpCooldownTimer <= 0f)
         {
             if (stats.TrySpendStamina(stats.jumpStaminaCost))
             {
                 velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                groundedRemember = 0f;
                 jumpCooldownTimer = jumpCooldown;
             }
+        }
 
-            jumpRequested = false;
+        // === СТРЕЛЬБА ===
+        if (weaponScript != null && mouse != null)
+        {
+            weaponScript.SetShooting(mouse.leftButton.isPressed);
         }
 
         velocity.y += gravity * Time.deltaTime;
