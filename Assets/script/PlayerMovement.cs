@@ -2,65 +2,65 @@ using UnityEngine;
 
 public class PlayerMovement : MonoBehaviour
 {
-    [Header("Гравитация и прыжок")]
+    [Header("Настройки движения")]
     public float gravity = -9.81f;
     public float jumpHeight = 1.5f;
-    public float jumpCooldown = 0.5f;
 
-    [Header("Проверка земли")]
-    public LayerMask groundMask = ~0;
-    public float groundCheckDistance = 0.2f;
-
-    [Header("Ссылка на камеру")]
-    public Transform cameraTransform;
-
-    private PlayerStats stats;
     private CharacterController controller;
+    private PlayerPresenter presenter;
+    private Transform cam;
+    
     private Vector3 velocity;
-    private float jumpCooldownTimer;
     private Vector2 moveInput;
     private bool isGrounded;
 
-    void Awake()
+    void Start()
     {
-        stats = GetComponent<PlayerStats>();
         controller = GetComponent<CharacterController>();
+        presenter = GetComponent<PlayerPresenter>();
+        
+        if (Camera.main != null) cam = Camera.main.transform;
     }
 
     public void SetMoveInput(Vector2 input) => moveInput = input;
-    public void OnJumpInput() => jumpInputReceived = true;
-    private bool jumpInputReceived = false;
+    
+    // Прыжок
+    public void OnJumpInput()
+    {
+        if (isGrounded && presenter != null)
+        {
+            // Просим у Presenter разрешение на прыжок (он тратит стамину)
+            if (presenter.SpendStaminaForJump())
+            {
+                velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
+            }
+        }
+    }
 
     void Update()
     {
-        if (jumpCooldownTimer > 0f) jumpCooldownTimer -= Time.deltaTime;
+        if (controller == null || cam == null) return;
 
-        Vector3 forward = cameraTransform.forward;
-        Vector3 right = cameraTransform.right;
+        isGrounded = controller.isGrounded;
+        if (isGrounded && velocity.y < 0) velocity.y = -2f;
+
+        Vector3 forward = cam.forward;
+        Vector3 right = cam.right;
         forward.y = 0f;
         right.y = 0f;
         forward.Normalize();
         right.Normalize();
 
         Vector3 move = right * moveInput.x + forward * moveInput.y;
-        float currentSpeed = stats.isRunning ? stats.runSpeed : stats.walkSpeed;
-        controller.Move(move * currentSpeed * Time.deltaTime);
-
-        Vector3 rayOrigin = transform.position - Vector3.up * (controller.height * 0.5f - controller.radius);
-        isGrounded = Physics.Raycast(rayOrigin, Vector3.down, controller.radius + groundCheckDistance, groundMask);
-
-        if (isGrounded && velocity.y < 0) velocity.y = -2f;
-
-        if (jumpInputReceived && isGrounded && jumpCooldownTimer <= 0f)
+        
+        // Берем скорость у Presenter (он знает про бег)
+        float currentSpeed = 5f; // Базовая скорость
+        if (presenter != null)
         {
-            if (stats.TrySpendStamina(stats.jumpStaminaCost))
-            {
-                velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
-                jumpCooldownTimer = jumpCooldown;
-            }
+            currentSpeed = presenter.IsRunning ? presenter.RunSpeed : presenter.WalkSpeed;
         }
-        jumpInputReceived = false;
 
+        controller.Move(move * currentSpeed * Time.deltaTime);
         velocity.y += gravity * Time.deltaTime;
         controller.Move(velocity * Time.deltaTime);
     }
